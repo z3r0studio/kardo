@@ -1,4 +1,4 @@
-enum AiParsingProvider { openai, gemini }
+enum AiParsingProvider { openai, gemini, claude }
 
 extension AiParsingProviderX on AiParsingProvider {
   String get label {
@@ -7,6 +7,8 @@ extension AiParsingProviderX on AiParsingProvider {
         return 'OpenAI';
       case AiParsingProvider.gemini:
         return 'Gemini';
+      case AiParsingProvider.claude:
+        return 'Claude';
     }
   }
 
@@ -16,6 +18,8 @@ extension AiParsingProviderX on AiParsingProvider {
         return 'gpt-4o-mini';
       case AiParsingProvider.gemini:
         return 'gemini-2.5-flash';
+      case AiParsingProvider.claude:
+        return 'claude-3-haiku-20240307';
     }
   }
 
@@ -25,6 +29,8 @@ extension AiParsingProviderX on AiParsingProvider {
         return 'Best with a standard OpenAI API key.';
       case AiParsingProvider.gemini:
         return 'Best with a standard Gemini API key.';
+      case AiParsingProvider.claude:
+        return 'Best with a standard Anthropic API key.';
     }
   }
 }

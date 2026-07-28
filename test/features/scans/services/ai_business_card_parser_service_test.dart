@@ -128,6 +128,61 @@ void main() {
       );
     });
 
+    test('parses Claude JSON responses with Anthropic headers', () async {
+      late http.Request capturedRequest;
+      final service = AiBusinessCardParserService(
+        client: MockClient((request) async {
+          capturedRequest = request;
+          return http.Response(
+            jsonEncode({
+              'content': [
+                {
+                  'type': 'text',
+                  'text': jsonEncode({
+                    'fullName': 'John Doe',
+                    'company': 'Acme',
+                    'jobTitle': 'Manager',
+                    'primaryEmail': 'john@acme.com',
+                    'primaryPhone': '123',
+                    'website': 'acme.com',
+                    'address': 'Somewhere',
+                    'confidence': 0.91,
+                  }),
+                },
+              ],
+            }),
+            200,
+          );
+        }),
+      );
+
+      final result = await service.parseText(
+        settings: const AiParsingSettings(
+          enabled: true,
+          provider: AiParsingProvider.claude,
+          apiKey: 'claude-test-key',
+          model: 'claude-3-haiku-20240307',
+        ),
+        rawText: 'John Doe\njohn@acme.com',
+        normalizedText: 'John Doe\njohn@acme.com',
+        localContact: const ContactRecord(
+          fullName: 'John Doe',
+          company: '',
+          jobTitle: '',
+          primaryEmail: 'john@acme.com',
+          primaryPhone: '',
+          website: '',
+          address: '',
+        ),
+      );
+
+      expect(capturedRequest.url.toString(), 'https://api.anthropic.com/v1/messages');
+      expect(capturedRequest.headers['x-api-key'], 'claude-test-key');
+      expect(capturedRequest.headers['anthropic-version'], '2023-06-01');
+      expect(result.contact.fullName, 'John Doe');
+      expect(result.confidence, 0.91);
+    });
+
     test('sends lowercase JSON schema types to Gemini REST API', () async {
       late Map<String, dynamic> requestBody;
       final service = AiBusinessCardParserService(

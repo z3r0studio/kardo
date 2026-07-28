@@ -81,6 +81,12 @@ class AiBusinessCardParserService {
           normalizedText: normalizedText,
           localContact: localContact,
         ),
+        AiParsingProvider.claude => _parseWithClaude(
+          settings: settings,
+          rawText: rawText,
+          normalizedText: normalizedText,
+          localContact: localContact,
+        ),
       };
     } on AiBusinessCardParserException {
       rethrow;
@@ -278,6 +284,63 @@ class AiBusinessCardParserService {
     );
   }
 
+  Future<AiBusinessCardParseResult> _parseWithClaude({
+    required AiParsingSettings settings,
+    required String rawText,
+    required String normalizedText,
+    required ContactRecord localContact,
+  }) async {
+    final response = await _sendRequest(
+      providerLabel: 'Claude',
+      request: () => _client.post(
+        Uri.parse('https://api.anthropic.com/v1/messages'),
+        headers: {
+          'x-api-key': settings.apiKey.trim(),
+          'anthropic-version': '2023-06-01',
+          'content-type': 'application/json',
+        },
+        body: jsonEncode({
+          'model': settings.resolvedModel,
+          'max_tokens': 400,
+          'temperature': 0,
+          'system':
+              'Extract one contact from business card OCR text. Return only valid JSON with the exact requested fields and no markdown.',
+          'messages': [
+            {
+              'role': 'user',
+              'content': _claudePrompt(
+                rawText: rawText,
+                normalizedText: normalizedText,
+                localContact: localContact,
+              ),
+            },
+          ],
+        }),
+      ),
+    );
+
+    final data = _decodeResponse(response, providerLabel: 'Claude');
+    final content = data['content'] as List<dynamic>? ?? const [];
+    for (final item in content) {
+      if (item is! Map<String, dynamic>) {
+        continue;
+      }
+
+      final type = item['type'] as String? ?? '';
+      final text = item['text'] as String? ?? '';
+      if (type == 'text' && text.trim().isNotEmpty) {
+        return AiBusinessCardParseResult.fromJson(
+          jsonDecode(text.trim()) as Map<String, dynamic>,
+        );
+      }
+    }
+
+    throw const AiBusinessCardParserException(
+      'Claude did not return structured contact data.',
+      userMessage: 'Claude sent back something we could not use. Try again.',
+    );
+  }
+
   Future<http.Response> _sendRequest({
     required String providerLabel,
     required Future<http.Response> Function() request,
@@ -422,6 +485,23 @@ $normalizedText
 
 Local parser hint:
 ${jsonEncode(localContact.toJson())}
+''';
+  }
+
+  String _claudePrompt({
+    required String rawText,
+    required String normalizedText,
+    required ContactRecord localContact,
+  }) {
+    return '''
+${_prompt(
+      rawText: rawText,
+      normalizedText: normalizedText,
+      localContact: localContact,
+    )}
+
+Return only this JSON object shape:
+{"fullName":"","company":"","jobTitle":"","primaryEmail":"","primaryPhone":"","website":"","address":"","confidence":0.0}
 ''';
   }
 

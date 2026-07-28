@@ -33,6 +33,7 @@ Right now the app is built around a phone-first flow:
 - Optional AI parsing in Settings using either:
   - OpenAI
   - Gemini
+  - Claude
 - Secure local storage for AI settings and API keys with `flutter_secure_storage`
 - Hybrid parsing flow:
   - OCR happens locally on-device
@@ -82,7 +83,7 @@ Kardo does not pretend to know a person's LinkedIn profile unless it actually ha
 
 AI parsing is optional and configured in `Settings`.
 
-- supported providers: OpenAI and Gemini
+- supported providers: OpenAI, Gemini, and Claude
 - OCR still runs locally on-device first
 - when AI is enabled and a key is present, Kardo sends OCR text to the selected provider for parsing
 - when AI is disabled or unavailable, Kardo uses the local parser
@@ -92,6 +93,7 @@ Default models currently used:
 
 - OpenAI: `gpt-4o-mini`
 - Gemini: `gemini-2.5-flash`
+- Claude: `claude-3-haiku-20240307`
 
 ## Storage
 

@@ -928,6 +928,10 @@ class _AiProviderBadge extends StatelessWidget {
           'assets/images/gemini_logo.png',
           fit: BoxFit.contain,
         ),
+        AiParsingProvider.claude => Image.asset(
+          'assets/images/claude_logo.png',
+          fit: BoxFit.contain,
+        ),
       },
     );
   }
