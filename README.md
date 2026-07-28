@@ -1,91 +1,140 @@
-# Kardo Contact Scanner
+# Kardo
 
-Flutter mobile app for scanning business cards, reviewing extracted contact data, saving to device contacts, syncing to Google Contacts, and suggesting likely LinkedIn profiles.
+Kardo is a Flutter mobile app for turning business cards into saved contacts.
 
-## Product Scope
+Right now the app is built around a phone-first flow:
 
-- Capture or import a business card image
-- Run OCR locally on-device
-- Parse contact fields for review
-- Save to phone contacts
-- Sync to Google Contacts with user-provided Google OAuth app credentials
-- Suggest likely LinkedIn profiles using search/deep-link flows
+- capture a card with the camera or import one from the photo library
+- store the image in app-owned local storage
+- run OCR on-device
+- parse the extracted text into contact fields
+- let the user review and edit the result
+- save or update the contact in the device address book
+- open an exact LinkedIn profile URL when the card contains one, or fall back to a LinkedIn search
 
-## Compliance Position
+## What Is Live Today
 
-This build is compliant with the boss request **if we describe LinkedIn correctly**:
+- Flutter app with four main areas: Home, Scans, Contacts, and Settings
+- Camera capture and gallery import
+- Immediate persisted scan drafts backed by SQLite
+- App-owned copy of picked images so scan files do not disappear from temp storage
+- Native OCR:
+  - iOS: Apple Vision
+  - Android: ML Kit Text Recognition
+- Local parsing for:
+  - full name
+  - company
+  - job title
+  - email
+  - phone
+  - website
+  - address
+  - exact LinkedIn profile URL when present on the card
+- Optional AI parsing in Settings using either:
+  - OpenAI
+  - Gemini
+- Secure local storage for AI settings and API keys with `flutter_secure_storage`
+- Hybrid parsing flow:
+  - OCR happens locally on-device
+  - AI is only used for text parsing after OCR, and only when enabled
+- Auto-read on first open after a new image is captured or imported
+- Manual review and field editing on the scan detail screen
+- Duplicate detection before saving
+- Merge flow for duplicate scans
+- Save to phone contacts with permission handling
+- Update an existing phone contact after a scan was already saved
+- Search on both the Scans and Contacts screens
+- Swipe-to-delete and batch selection/delete on the Scans screen
+- LinkedIn behavior that is honest:
+  - exact profile URL opens directly when available
+  - otherwise the app opens a LinkedIn search
+  - no fake LinkedIn match percentages
 
-- supported: LinkedIn search suggestions and deep links
-- not promised: direct LinkedIn profile enrichment through restricted APIs
-- not allowed: scraping or unofficial profile extraction
+## What Is Not Live Right Now
 
-## Stack
+- Google Contacts sync is not active in the live UI
+- Google-related code is still in the codebase, but it is commented out and parked for later work
+- There is no live app-owned Google OAuth flow yet
+- There is no real LinkedIn API enrichment or profile lookup integration
+- AI does not perform OCR; OCR stays native and on-device
+
+## Current User Flow
+
+1. Open `Scans`
+2. Use the camera or import a card image
+3. Kardo creates a local scan draft immediately
+4. On the review screen, Kardo auto-attempts the first read
+5. OCR extracts raw text on-device
+6. Parsing fills contact fields using local logic or optional AI parsing
+7. The user reviews or edits the result
+8. If Kardo detects a likely duplicate, the user can merge before saving
+9. The contact can then be saved to the phone address book
+
+## LinkedIn Behavior
+
+Kardo does not pretend to know a person's LinkedIn profile unless it actually has a profile URL.
+
+- If the card text contains a LinkedIn profile URL, Kardo stores it and opens that exact profile
+- If there is no exact profile URL, Kardo can open a LinkedIn search based on the parsed contact details
+- The app does not show fake confidence chips or fake profile-match scores
+
+## AI Parsing
+
+AI parsing is optional and configured in `Settings`.
+
+- supported providers: OpenAI and Gemini
+- OCR still runs locally on-device first
+- when AI is enabled and a key is present, Kardo sends OCR text to the selected provider for parsing
+- when AI is disabled or unavailable, Kardo uses the local parser
+- when AI fails, Kardo falls back to the local parser
+
+Default models currently used:
+
+- OpenAI: `gpt-4o-mini`
+- Gemini: `gemini-2.5-flash`
+
+## Storage
+
+- scan records are stored locally in SQLite
+- scan images are copied into the app documents directory
+- AI settings are stored locally in secure storage
+
+## Tech Stack
 
 - Flutter
 - Riverpod
 - GoRouter
-- SQLite via `sqflite`
-- Image intake via `image_picker`
-- Google Sign-In via `google_sign_in`
-- Google People API via direct REST + `http`
-- Apple Vision OCR on iOS
-- ML Kit Text Recognition v2 on Android
-- External links via `url_launcher`
-- Planned native integrations:
-  - Device contacts via `flutter_contacts`
+- `sqflite`
+- `image_picker`
+- `path_provider`
+- `flutter_secure_storage`
+- `flutter_contacts`
+- `permission_handler`
+- `url_launcher`
+- `http`
+- Heroicons Flutter
 
-## Current Status
+## Platform Notes
 
-Current baseline includes:
+- iOS and Android are both supported in the codebase
+- iOS contact saving treats both `granted` and `limited` permission as authorized
+- secure AI settings storage includes a retry path for iOS Keychain duplicate-item failures
 
-- app theme
-- tabbed dashboard
-- overview, scans, contacts, and settings screens
-- persisted scan repository with SQLite
-- scan draft seeding and state management via Riverpod
-- camera and gallery intake that immediately create persisted scan drafts
-- OCR service abstraction backed by native platform OCR
-- business card parser heuristics for name, title, company, email, phone, website, and address
-- scan review route with editable extracted fields and raw OCR text
-- duplicate detection scoring based on email, phone, name, company, and website
-- merge review route to consolidate duplicate scans before sync
-- phone contacts save/update flow with runtime permission handling
-- strong duplicate matches block phone sync until reviewed
-- Google OAuth flow via `google_sign_in`
-- Google Contacts create/update flow via People API
-- persisted Google contact resource metadata for later updates
-- LinkedIn suggestion open-in-browser flow
-- top LinkedIn suggestion can be launched directly from the contacts list
-- settings screen now shows Google OAuth configuration status
-- Google session disconnect action for auth recovery
-- human-readable Google auth and People API failure messages
-- network timeout and offline handling for Google sync
-- sync buttons now disable when strong duplicates or missing Google setup would make the action fail
-- domain models for scans, contacts, sync states, and LinkedIn suggestions
-- iOS camera and photo library usage descriptions
-- iOS contacts usage description
-- Android contacts permissions
-- iOS deployment target raised for Vision-compatible simulator and device support
+## Development
 
-## Google Setup
+```bash
+flutter pub get
+flutter run
+dart analyze
+flutter test
+```
 
-Google sync is **BYO OAuth configuration**, not a runtime API key field.
+Android release build:
 
-Required:
+```bash
+flutter build apk --release
+```
 
-1. Create Google Cloud OAuth clients for Android, iOS, and Web
-2. Enable the Google People API
-3. Pass these build-time values:
-   - `KARDO_GOOGLE_SERVER_CLIENT_ID`
-   - `KARDO_GOOGLE_IOS_CLIENT_ID`
-   - `KARDO_GOOGLE_IOS_REVERSED_CLIENT_ID`
-4. Add the reversed iOS client ID as a URL scheme in `ios/Runner/Info.plist`
+Expected APK output:
 
-Android note:
-- If you do not use `google-services.json`, the server client ID must be supplied at runtime via `KARDO_GOOGLE_SERVER_CLIENT_ID`
-
-## Remaining Polish
-
-1. Real-device verification for Android and iOS Google OAuth setup
-2. OCR quality tuning against a representative business-card dataset
-3. Final app-store quality copy and empty-state polish
+`build/app/outputs/flutter-apk/app-release.apk`
